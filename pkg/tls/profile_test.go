@@ -138,6 +138,19 @@ func TestResolveFromAPIServer(t *testing.T) {
 			wantSpec:  modern,
 		},
 		{
+			name: "Strict adherence honors Intermediate",
+			apiServer: &configv1.APIServer{
+				Spec: configv1.APIServerSpec{
+					TLSAdherence: configv1.TLSAdherencePolicyStrictAllComponents,
+					TLSSecurityProfile: &configv1.TLSSecurityProfile{
+						Type: configv1.TLSProfileIntermediateType,
+					},
+				},
+			},
+			wantHonor: true,
+			wantSpec:  intermediate,
+		},
+		{
 			name: "unknown adherence honors (fail-secure)",
 			apiServer: &configv1.APIServer{
 				Spec: configv1.APIServerSpec{
@@ -169,6 +182,8 @@ func TestResolveFromAPIServer(t *testing.T) {
 }
 
 func TestApplyToServingInfo(t *testing.T) {
+	intermediate := *configv1.TLSProfiles[configv1.TLSProfileIntermediateType]
+	intermediateIANA := libgocrypto.OpenSSLToIANACipherSuites(intermediate.Ciphers)
 	modern := *configv1.TLSProfiles[configv1.TLSProfileModernType]
 	modernIANA := libgocrypto.OpenSSLToIANACipherSuites(modern.Ciphers)
 
@@ -197,6 +212,16 @@ func TestApplyToServingInfo(t *testing.T) {
 			},
 			wantMinTLS:  string(modern.MinTLSVersion),
 			wantCiphers: modernIANA,
+		},
+		{
+			name: "applies Intermediate profile when Honor is true",
+			resolved: ResolvedProfile{
+				Adherence: configv1.TLSAdherencePolicyStrictAllComponents,
+				Spec:      intermediate,
+				Honor:     true,
+			},
+			wantMinTLS:  string(intermediate.MinTLSVersion),
+			wantCiphers: intermediateIANA,
 		},
 		{
 			name:       "nil servingInfo is a no-op",
